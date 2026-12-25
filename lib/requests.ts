@@ -1,4 +1,4 @@
-import { pool, query } from './db';
+import { pool, query, queryOne } from './db';
 import type { CreatedRequest, RequestInput } from './types';
 
 export class RequestError extends Error {}
@@ -116,15 +116,33 @@ export type MyRequest = {
   reference: string;
   status: string;
   total: number;
+  agreedTotal: number | null;
   createdAt: string;
   itemCount: number;
   items: string;
 };
 
+export type MyRequestItem = {
+  id: number;
+  productId: number;
+  productName: string;
+  unit: string | null;
+  unitPrice: number;
+  quantity: number;
+  confirmedQuantity: number | null;
+  quantityNote: string | null;
+};
+
+export type MyRequestDetail = Omit<MyRequest, 'items'> & {
+  note: string | null;
+  expectedAt: string | null;
+  items: MyRequestItem[];
+};
+
 /** What one customer may see: their own requests, never anybody else's. */
 export async function getRequestsForUser(userId: number): Promise<MyRequest[]> {
   return query<MyRequest>(
-    `SELECT r.id, r.reference, r.status, r.total,
+    `SELECT r.id, r.reference, r.status, r.total, r.agreed_total AS "agreedTotal",
             to_char(r.created_at, 'DD.MM.YYYY HH24:MI') AS "createdAt",
             count(i.id) AS "itemCount",
             string_agg(i.product_name, ', ' ORDER BY i.id) AS items
@@ -136,4 +154,38 @@ export async function getRequestsForUser(userId: number): Promise<MyRequest[]> {
       LIMIT 100`,
     [userId]
   );
+}
+
+/**
+ * One of the customer's own requests, with the lines as the shop answered them.
+ *
+ * Scoped by user id in the query rather than checked afterwards, so there is no path where the
+ * wrong person's request is fetched and then filtered out of the page.
+ */
+export async function getRequestForUser(
+  requestId: number,
+  userId: number
+): Promise<MyRequestDetail | null> {
+  const head = await queryOne<Omit<MyRequestDetail, 'items'>>(
+    `SELECT r.id, r.reference, r.status, r.total, r.agreed_total AS "agreedTotal", r.note,
+            to_char(r.created_at, 'DD.MM.YYYY HH24:MI') AS "createdAt",
+            to_char(r.expected_at, 'DD.MM.YYYY') AS "expectedAt",
+            (SELECT count(*) FROM request_items i WHERE i.request_id = r.id) AS "itemCount"
+       FROM requests r
+      WHERE r.id = $1 AND r.user_id = $2`,
+    [requestId, userId]
+  );
+  if (!head) return null;
+
+  const items = await query<MyRequestItem>(
+    `SELECT id, product_id AS "productId", product_name AS "productName", unit,
+            unit_price AS "unitPrice", quantity,
+            confirmed_quantity AS "confirmedQuantity", quantity_note AS "quantityNote"
+       FROM request_items
+      WHERE request_id = $1
+      ORDER BY id`,
+    [requestId]
+  );
+
+  return { ...head, items };
 }

@@ -2,15 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/session';
 import { getRequestsForUser } from '@/lib/requests';
-import { formatDen, statusLabel } from '@/lib/format';
-
-const STATUS_STYLES: Record<string, string> = {
-  new: 'bg-gray-100 text-gray-700',
-  confirmed: 'bg-blue-50 text-blue-700',
-  ready: 'bg-green-50 text-green-700',
-  collected: 'bg-gray-100 text-gray-500',
-  cancelled: 'bg-red-50 text-red-700'
-};
+import { formatDen, customerStatusLabel, statusTone } from '@/lib/format';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,22 +29,26 @@ export default async function MyRequestsPage() {
       ) : (
         <ul className="flex flex-col gap-3">
           {requests.map((request) => (
-            <li key={request.id} className="rounded-lg bg-white p-4 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-primary-700">{request.reference}</span>
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-medium ${STATUS_STYLES[request.status] ?? 'bg-gray-100 text-gray-700'}`}
-                >
-                  {statusLabel(request.status)}
-                </span>
-              </div>
-              <p className="mt-2 line-clamp-2 text-sm text-gray-600">{request.items}</p>
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-gray-500">
-                <span>
-                  {request.createdAt} · {request.itemCount} ставки
-                </span>
-                <span className="font-semibold text-gray-900">{formatDen(request.total)} ден</span>
-              </div>
+            <li key={request.id} className="rounded-lg bg-white shadow-sm">
+              <Link href={`/moi-baranja/${request.id}`} className="block p-4 hover:bg-gray-50">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-semibold text-primary-700">{request.reference}</span>
+                  <span
+                    className={`rounded-full px-3 py-1 text-xs font-medium ${statusTone(request.status)}`}
+                  >
+                    {customerStatusLabel(request.status)}
+                  </span>
+                </div>
+                <p className="mt-2 line-clamp-2 text-sm text-gray-600">{request.items}</p>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-gray-500">
+                  <span>
+                    {request.createdAt} · {request.itemCount} ставки
+                  </span>
+                  <span className="font-semibold text-gray-900">
+                    {formatDen(request.agreedTotal ?? request.total)} ден
+                  </span>
+                </div>
+              </Link>
             </li>
           ))}
         </ul>

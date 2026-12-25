@@ -84,7 +84,9 @@ Worth testing before any of it is designed: whether that server has outbound int
 
 Requests have `exported_at` and `export_ref` for the job that pulls them into the desktop app, and nothing writes them yet. The ERP side needs a unique constraint on the reference so a retried run cannot create the same request twice.
 
-That job must take only requests with `status = 'confirmed'`, never everything with `status = 'new'`. Anyone with a Google account can file a request, so `new` is whatever the internet sent; `confirmed` is what a person approved in the admin panel. This one condition is what keeps junk out of the client's ERP, where we cannot clean it up.
+That job must take only requests with `status = 'confirmed'`, `'ready'` or `'collected'`, never anything earlier. Anyone with a Google account can file a request, so `new` is whatever the internet sent; `confirmed` is the point where both the shop and the customer have agreed. This one condition is what keeps junk out of the client's ERP, where we cannot clean it up.
+
+It must export `request_items.confirmed_quantity`, not `quantity`, and `requests.agreed_total`, not `total`. The second column of each pair is what the customer asked for and is kept only so the two can be shown side by side; the first is what the shop actually agreed to hand over. A job that exports the requested figures would put goods on the client's ERP that nobody promised.
 
 Nothing reserves stock. Two customers can request the last item and both get a confirmation. Given staff confirm each request by hand that may be fine, but it should be a decision rather than an oversight.
 

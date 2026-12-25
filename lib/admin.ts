@@ -14,6 +14,7 @@ export type AdminRequest = {
   id: number;
   reference: string;
   status: string;
+  agreedTotal: number | null;
   customerName: string;
   customerPhone: string;
   customerEmail: string | null;
@@ -48,6 +49,7 @@ export async function getRequests(): Promise<AdminRequest[]> {
         SELECT r.id, r.reference, r.status,
                r.customer_name AS "customerName", r.customer_phone AS "customerPhone",
                r.customer_email AS "customerEmail", r.note, r.total,
+               r.agreed_total AS "agreedTotal",
                to_char(r.created_at, 'DD.MM.YYYY HH24:MI') AS "createdAt",
                count(i.id) AS "itemCount"
         FROM requests r
@@ -68,10 +70,15 @@ export type AdminRequestItem = {
   vatRate: number | null;
   quantity: number;
   lineTotal: number;
+  // null until the shop has answered this line. 0 means it cannot be supplied at all.
+  confirmedQuantity: number | null;
+  quantityNote: string | null;
 };
 
 export type AdminRequestDetail = AdminRequest & {
   accountEmail: string | null;
+  agreedTotal: number | null;
+  expectedAt: string | null;
   updatedAt: string;
   confirmedAt: string | null;
   collectedAt: string | null;
@@ -87,6 +94,8 @@ export async function getRequest(id: number): Promise<AdminRequestDetail | null>
     `SELECT r.id, r.reference, r.status,
                 r.customer_name AS "customerName", r.customer_phone AS "customerPhone",
                 r.customer_email AS "customerEmail", r.note, r.total,
+                r.agreed_total AS "agreedTotal",
+                to_char(r.expected_at, 'DD.MM.YYYY') AS "expectedAt",
                 to_char(r.created_at,   'DD.MM.YYYY HH24:MI') AS "createdAt",
                 to_char(r.updated_at,   'DD.MM.YYYY HH24:MI') AS "updatedAt",
                 to_char(r.confirmed_at, 'DD.MM.YYYY HH24:MI') AS "confirmedAt",
@@ -105,7 +114,8 @@ export async function getRequest(id: number): Promise<AdminRequestDetail | null>
     `SELECT id, product_id AS "productId", product_name AS "productName",
                 catalog_number AS "catalogNumber", unit,
                 unit_price AS "unitPrice", vat_rate AS "vatRate",
-                quantity, line_total AS "lineTotal"
+                quantity, line_total AS "lineTotal",
+                confirmed_quantity AS "confirmedQuantity", quantity_note AS "quantityNote"
          FROM request_items
          WHERE request_id = $1
          ORDER BY id`,

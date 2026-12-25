@@ -24,6 +24,18 @@ Reads are server components calling `lib/catalogue.ts` directly. There is no `/a
 
 The browser never sends a price. `createRequest` takes product ids and quantities, reads prices from the database inside the transaction, and snapshots name, unit, price and VAT onto each line, so a later sync cannot change what was already agreed. Keep it that way.
 
+## The request lifecycle
+
+A request is a short negotiation, not a yes or no. Seven statuses, and `lib/workflow.ts` holds the only copy of the rules: which status may follow which, and which side may make the move. `canTransition` is what both the API routes and the admin's buttons are built from, so a button that appears is a move the server will accept. Add a status there and nowhere else.
+
+The shop answers each line with `request_items.confirmed_quantity`: null is unreviewed, 0 is cannot supply, anything else is what it will hand over. That one column covers decline and partial alike, and the status follows from the numbers rather than being chosen — everything in full is `confirmed`, anything cut is `awaiting_customer`, nothing at all is `cancelled`. `statusAfterReview` decides it.
+
+`requests.total` is what the customer asked for and never moves. `agreed_total` is what the shop will supply, recomputed from the same frozen unit prices. Both are kept so the customer sees what changed instead of a figure that quietly shrank.
+
+Every status change and every comment lands in `request_events`. Comments marked `internal` are for the shop and are filtered out by `getEvents(id, false)`, which is what the customer's page calls; nothing else decides what they see.
+
+Writes go through `lib/request-workflow.ts`, which re-reads the status inside the transaction with `FOR UPDATE` rather than trusting the one the page was rendered with. The customer's route takes an intent (`accept` or `decline`) rather than a status, so no client can name a move that is not theirs to make.
+
 ## Accounts and roles
 
 Anyone can sign in with Google and gets an account with role `user`. Making a request needs one: the request is tied to the account so staff can answer it and the customer can follow it at `/moi-baranja`.
