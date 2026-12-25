@@ -1,7 +1,17 @@
-import { pool } from './db';
+import { pool, query } from './db';
 import type { CreatedRequest, RequestInput } from './types';
 
 export class RequestError extends Error {}
+
+// Bounds, so that neither a typo nor a script can file a request for ten million sprinklers. Both
+// are far above anything Banesta sells in one go; they exist to make the absurd impossible.
+export const MAX_LINES = 100;
+export const MAX_QUANTITY = 10_000;
+
+// Sign-in is required to make a request, so the account is the thing worth limiting. This is not a
+// defence against a determined attacker with many Google accounts; it is a ceiling on what one
+// account can do, which is what stops a loop in somebody's script filling the admin panel.
+export const MAX_REQUESTS_PER_HOUR = 10;
 
 // A request is not an order and takes no payment: the customer collects and pays in the shop. What
 // it does do is fix the agreed price, so every line snapshots name, unit, price and VAT at the time
@@ -12,6 +22,8 @@ export async function createRequest(input: RequestInput): Promise<CreatedRequest
   if (!name) throw new RequestError('customerName is required');
   if (!phone) throw new RequestError('customerPhone is required');
   if (!input.items?.length) throw new RequestError('a request needs at least one item');
+  if (input.items.length > MAX_LINES)
+    throw new RequestError(`a request cannot have more than ${MAX_LINES} lines`);
 
   // Collapse duplicate lines for the same article rather than inserting two rows for it.
   const quantities = new Map<number, number>();
@@ -19,6 +31,8 @@ export async function createRequest(input: RequestInput): Promise<CreatedRequest
     const qty = Number(item.quantity);
     if (!Number.isFinite(qty) || qty <= 0)
       throw new RequestError(`invalid quantity for product ${item.productId}`);
+    if (qty > MAX_QUANTITY)
+      throw new RequestError(`quantity for product ${item.productId} is above ${MAX_QUANTITY}`);
     quantities.set(item.productId, (quantities.get(item.productId) ?? 0) + qty);
   }
   const productIds = [...quantities.keys()];
@@ -26,6 +40,16 @@ export async function createRequest(input: RequestInput): Promise<CreatedRequest
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+
+    if (input.userId) {
+      const { rows: recent } = await client.query<{ count: string }>(
+        `SELECT count(*) FROM requests WHERE user_id = $1 AND created_at > now() - interval '1 hour'`,
+        [input.userId]
+      );
+      if (Number(recent[0].count) >= MAX_REQUESTS_PER_HOUR) {
+        throw new RequestError('Премногу барања во краток период. Обидете се подоцна.');
+      }
+    }
 
     // Prices come from the database, never from the browser. A client that posts its own price
     // would otherwise set what the shop agrees to charge.
@@ -43,16 +67,17 @@ export async function createRequest(input: RequestInput): Promise<CreatedRequest
     for (const p of products) total += Number(p.price) * (quantities.get(p.id) ?? 0);
 
     const { rows: created } = await client.query(
-      `INSERT INTO requests (reference, customer_name, customer_phone, customer_email, note, total)
+      `INSERT INTO requests (reference, customer_name, customer_phone, customer_email, note, total, user_id)
              VALUES ('BNS-' || to_char(now(), 'YYYY') || '-' || lpad(nextval('request_reference_seq')::text, 5, '0'),
-                     $1, $2, $3, $4, $5)
+                     $1, $2, $3, $4, $5, $6)
              RETURNING id, reference, total`,
       [
         name,
         phone,
         input.customerEmail?.trim() || null,
         input.note?.trim() || null,
-        total.toFixed(2)
+        total.toFixed(2),
+        input.userId ?? null
       ]
     );
     const request = created[0];
@@ -84,4 +109,31 @@ export async function createRequest(input: RequestInput): Promise<CreatedRequest
   } finally {
     client.release();
   }
+}
+
+export type MyRequest = {
+  id: number;
+  reference: string;
+  status: string;
+  total: number;
+  createdAt: string;
+  itemCount: number;
+  items: string;
+};
+
+/** What one customer may see: their own requests, never anybody else's. */
+export async function getRequestsForUser(userId: number): Promise<MyRequest[]> {
+  return query<MyRequest>(
+    `SELECT r.id, r.reference, r.status, r.total,
+            to_char(r.created_at, 'DD.MM.YYYY HH24:MI') AS "createdAt",
+            count(i.id) AS "itemCount",
+            string_agg(i.product_name, ', ' ORDER BY i.id) AS items
+       FROM requests r
+       LEFT JOIN request_items i ON i.request_id = r.id
+      WHERE r.user_id = $1
+      GROUP BY r.id
+      ORDER BY r.created_at DESC
+      LIMIT 100`,
+    [userId]
+  );
 }

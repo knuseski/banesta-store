@@ -1,10 +1,15 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { setCategoryVisibility } from '@/lib/admin';
+import { getAdminUser } from '@/lib/session';
 
-// No authentication yet: anyone who can reach this URL can hide a category. That is fine for a
-// local demo and must not go to a public deployment as it stands.
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  // Middleware already blocks this path, so reaching here unauthenticated should be impossible.
+  // Checking again anyway keeps the route safe on its own, should the matcher ever be narrowed.
+  if (!(await getAdminUser())) {
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
+  }
+
   const { id } = await params;
   const categoryId = Number(id);
   if (!Number.isInteger(categoryId) || categoryId <= 0) {

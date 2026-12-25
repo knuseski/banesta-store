@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { getAdminCategories } from '@/lib/admin';
 import { VisibilityToggle } from '@/components/VisibilityToggle';
 
@@ -20,12 +19,6 @@ export default async function AdminCategoriesPage() {
             апликацијата и не се менуваат овде — се менува само дали се прикажуваат.
           </p>
         </div>
-        <Link
-          href="/admin/baranja"
-          className="rounded-md bg-primary-500 px-4 py-2 text-sm font-medium text-white hover:bg-primary-600"
-        >
-          Барања
-        </Link>
       </div>
 
       <div className="overflow-x-auto rounded-lg bg-white shadow-sm">

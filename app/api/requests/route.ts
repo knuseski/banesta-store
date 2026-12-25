@@ -1,8 +1,16 @@
 import { NextResponse } from 'next/server';
 import { createRequest, RequestError } from '@/lib/requests';
+import { getCurrentUser } from '@/lib/session';
 import type { RequestInput } from '@/lib/types';
 
 export async function POST(request: Request) {
+  // A request belongs to an account, so staff can answer it and the customer can follow it. The
+  // proxy already turns anonymous callers away; this is what reads who it is.
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: 'Потребна е најава.' }, { status: 401 });
+  }
+
   let body: RequestInput;
   try {
     body = await request.json();
@@ -14,14 +22,17 @@ export async function POST(request: Request) {
     const created = await createRequest({
       customerName: body.customerName,
       customerPhone: body.customerPhone,
-      customerEmail: body.customerEmail,
+      // The address comes from the signed-in account, not the form: it is the one we know is real,
+      // and it is where any reply about the request would go.
+      customerEmail: user.email,
       note: body.note,
       // Only ids and quantities are taken from the browser. Names and prices are read from
       // the database inside createRequest, so a tampered payload cannot set its own price.
       items: (body.items ?? []).map((i) => ({
         productId: Number(i.productId),
         quantity: Number(i.quantity)
-      }))
+      })),
+      userId: user.id
     });
     return NextResponse.json(created, { status: 201 });
   } catch (err) {

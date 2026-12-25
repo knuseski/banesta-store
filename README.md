@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-`.env.local` holds `DATABASE_URL`; `.env.example` shows both the local and the DigitalOcean form.
+`.env.local` holds `DATABASE_URL` and the admin sign-in settings; `.env.example` shows every variable with a note on where its value comes from. The shop runs without the sign-in ones — only `/admin` needs them.
 
 |                    |                                                                           |
 | ------------------ | ------------------------------------------------------------------------- |
@@ -43,13 +43,45 @@ npm run dev
 
 ## Not done yet
 
-**The admin has no authentication.** Anyone who can reach `/admin` can hide a category. That is fine locally and must not go to a public URL as it stands — it is the one thing to fix before the client sees a deployed build.
-
 **No images and no descriptions.** `product_content` is empty, so every card shows a placeholder. Roughly 1,400 in-stock articles need both.
 
 **Latin-typed Macedonian does not match.** Searching `prskalki` finds nothing; `прскалки` works. Plenty of customers type the first way, so a transliteration step in `f_search_text` is worth adding.
 
-**The old Vite app is still in the repo root** and still runs on its own. Nothing imports from it. Delete it once this replaces it for good.
+## Accounts and roles
+
+Sign-in is Google only, and anyone can use it: an account appears the first time someone signs in, with role `user`. Making a request needs an account, so every request has an owner, and the customer follows it at `/moi-baranja`.
+
+`proxy.ts` is the gate, covering `/admin`, `/api/admin`, `/baranje`, `/moi-baranja` and `/api/requests`. Role and status are read from Postgres on each request, not from the cookie, so blocking an account or removing its admin role takes effect immediately.
+
+Admins manage people at **/admin/korisnici**: everything is read-only except the role and the block switch. The last active admin cannot be demoted or blocked, since that would leave nobody able to promote anyone.
+
+Four variables:
+
+|                        |                                                                                                                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AUTH_SECRET`          | signs the session cookie. `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`                                                                                                   |
+| `GOOGLE_CLIENT_ID`     | from a Google Cloud OAuth client                                                                                                                                                                             |
+| `GOOGLE_CLIENT_SECRET` | the same client                                                                                                                                                                                              |
+| `ADMIN_EMAILS`         | the bootstrap. An address here is promoted to admin on its first sign-in, which is how the first admin exists; after that the users page decides, and a demotion sticks even if the address is still listed. |
+
+To create the OAuth client: Google Cloud Console → Google Auth Platform → Clients → Create client → Web application. Add every origin as an **Authorised redirect URI**, each ending in `/api/auth/callback`:
+
+```
+http://localhost:3000/api/auth/callback
+https://<the Vercel domain>/api/auth/callback
+```
+
+A redirect URI that is not registered exactly, trailing path included, fails with `redirect_uri_mismatch`. Leave _Authorised JavaScript origins_ empty; this is a server-side flow.
+
+While the consent screen is in **Testing**, only addresses listed under _Audience → Test users_ can sign in at all — which is the whole customer base, so this has to be published before the shop is open to the public. Publishing needs a verified domain, and `vercel.app` cannot be verified: a real domain is a prerequisite for going live, not a nicety. The 7-day refresh-token expiry that Testing normally imposes does not affect us, since no refresh token is ever requested or stored.
+
+Sessions last twelve hours.
+
+## Spam
+
+Requests need an account, which is most of the defence. On top of that `lib/requests.ts` caps a request at 100 lines and 10,000 of any one article, and allows 10 requests per account per hour. None of this stops someone with many Google accounts; it stops a loop in a script and it stops a typo.
+
+The strongest remaining control is on the other side: the MSSQL job should pull only `confirmed` requests into the ERP, so nothing reaches the client's system without a person approving it in the panel.
 
 ## Deploying
 
@@ -71,6 +103,8 @@ Their SQL Server Agent job will need to reach the same cluster, so a public endp
 
 ### 2. The app, on Vercel
 
-Import the GitHub repo and set **Root Directory to `web`** — the repo root is still the old Vite app. Set `DATABASE_URL` to the pooled connection string. Pick the same region as the database.
+Import the GitHub repo; the app is at the repo root, so leave Root Directory alone. Pick the same region as the database. Set `DATABASE_URL` to the pooled connection string, and the four sign-in variables above — then add `https://<domain>/api/auth/callback` to the Google client's redirect URIs, since the Vercel domain is not known until the first deploy.
+
+Set `AUTH_URL` to the public origin as well. Without it the callback URL is derived from the incoming request, which works but means a preview deployment and production disagree about where Google should return to.
 
 Everything the shop reads is dynamic, so there is nothing to revalidate and no cache to bust after the catalogue changes.
