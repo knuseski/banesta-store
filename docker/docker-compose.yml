@@ -1,0 +1,46 @@
+name: banesta-store
+services:
+  mssql:
+    image: ${MSSQL_IMAGE:-docker-registry-mirror.netcetera.com/mssql/server:2022-latest}
+    container_name: banesta-store-mssql
+    platform: linux/amd64
+    entrypoint: ["/entrypoint/entrypoint.sh"]
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:-YourStrong!Passw0rd}
+    ports:
+      - "${MSSQL_PORT:-14333}:1433"
+    volumes:
+      - ./mssql/entrypoint.sh:/entrypoint/entrypoint.sh:ro
+      - ./dbfiles:/source:ro
+      - mssql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 45s
+  postgres:
+    image: ${PG_IMAGE:-postgres:16-alpine}
+    container_name: banesta-store-postgres
+    environment:
+      POSTGRES_DB: ${PG_DB:-banesta}
+      POSTGRES_USER: ${PG_USER:-banesta}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-banesta}
+      # Matches what DigitalOcean managed Postgres gives us: UTF-8, C collation, ICU available.
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      - "${PG_PORT:-55432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ../db/postgres/migrations:/migrations:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER:-banesta} -d ${PG_DB:-banesta}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+volumes:
+  mssql-data:
+  postgres-data:
