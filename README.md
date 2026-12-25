@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-`.env.local` holds `DATABASE_URL`; `.env.example` shows both the local and the DigitalOcean form.
+`.env.local` holds `DATABASE_URL` and the admin sign-in settings; `.env.example` shows every variable with a note on where its value comes from. The shop runs without the sign-in ones — only `/admin` needs them.
 
 |                    |                                                                           |
 | ------------------ | ------------------------------------------------------------------------- |
@@ -43,13 +43,33 @@ npm run dev
 
 ## Not done yet
 
-**The admin has no authentication.** Anyone who can reach `/admin` can hide a category. That is fine locally and must not go to a public URL as it stands — it is the one thing to fix before the client sees a deployed build.
-
 **No images and no descriptions.** `product_content` is empty, so every card shows a placeholder. Roughly 1,400 in-stock articles need both.
 
 **Latin-typed Macedonian does not match.** Searching `prskalki` finds nothing; `прскалки` works. Plenty of customers type the first way, so a transliteration step in `f_search_text` is worth adding.
 
-**The old Vite app is still in the repo root** and still runs on its own. Nothing imports from it. Delete it once this replaces it for good.
+## Admin sign-in
+
+`/admin` and `/api/admin/*` are behind Google sign-in. `proxy.ts` is the gate, so anything added under either prefix is protected without a per-route check.
+
+Four variables turn it on:
+
+|                        |                                                                                                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AUTH_SECRET`          | signs the session cookie. `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`                                                               |
+| `GOOGLE_CLIENT_ID`     | from a Google Cloud OAuth client                                                                                                                                         |
+| `GOOGLE_CLIENT_SECRET` | the same client                                                                                                                                                          |
+| `ADMIN_EMAILS`         | comma-separated addresses allowed in. **An empty or unset list lets nobody in**, which is deliberate: a misconfigured deployment locks the admin rather than opening it. |
+
+To create the OAuth client: Google Cloud Console → APIs & Services → Credentials → Create credentials → OAuth client ID → Web application. Add every origin the app runs on as an **Authorised redirect URI**, each ending in `/api/auth/callback`:
+
+```
+http://localhost:3000/api/auth/callback
+https://<the Vercel domain>/api/auth/callback
+```
+
+A redirect URI that is not registered exactly, trailing path included, fails with `redirect_uri_mismatch`. If the consent screen is in Testing rather than Published, every address in `ADMIN_EMAILS` also has to be added as a test user, and approval for publishing takes days — worth starting early if the client wants their own domain.
+
+Sessions last twelve hours. The allowlist is checked on every request, not only at sign-in, so taking someone out of `ADMIN_EMAILS` locks them out at once.
 
 ## Deploying
 
@@ -71,6 +91,8 @@ Their SQL Server Agent job will need to reach the same cluster, so a public endp
 
 ### 2. The app, on Vercel
 
-Import the GitHub repo and set **Root Directory to `web`** — the repo root is still the old Vite app. Set `DATABASE_URL` to the pooled connection string. Pick the same region as the database.
+Import the GitHub repo; the app is at the repo root, so leave Root Directory alone. Pick the same region as the database. Set `DATABASE_URL` to the pooled connection string, and the four sign-in variables above — then add `https://<domain>/api/auth/callback` to the Google client's redirect URIs, since the Vercel domain is not known until the first deploy.
+
+Set `AUTH_URL` to the public origin as well. Without it the callback URL is derived from the incoming request, which works but means a preview deployment and production disagree about where Google should return to.
 
 Everything the shop reads is dynamic, so there is nothing to revalidate and no cache to bust after the catalogue changes.
