@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Scratch and exports pulled off the client's server. debug/DB holds their full ERP schema
+# (every table and column of the live database), which has no business in a GitHub repo.
+debug/

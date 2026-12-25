@@ -4,10 +4,14 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "lint": "eslint .",
-    "preview": "vite preview"
+    "dev": "npm --prefix web run dev",
+    "build": "npm --prefix web run build",
+    "lint": "npm --prefix web run lint",
+    "start": "npm --prefix web run start",
+    "legacy:dev": "vite",
+    "legacy:build": "tsc -b && vite build",
+    "legacy:lint": "eslint .",
+    "legacy:preview": "vite preview"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.1.13",
