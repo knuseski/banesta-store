@@ -84,6 +84,8 @@ Worth testing before any of it is designed: whether that server has outbound int
 
 Requests have `exported_at` and `export_ref` for the job that pulls them into the desktop app, and nothing writes them yet. The ERP side needs a unique constraint on the reference so a retried run cannot create the same request twice.
 
+That job must take only requests with `status = 'confirmed'`, never everything with `status = 'new'`. Anyone with a Google account can file a request, so `new` is whatever the internet sent; `confirmed` is what a person approved in the admin panel. This one condition is what keeps junk out of the client's ERP, where we cannot clean it up.
+
 Nothing reserves stock. Two customers can request the last item and both get a confirmation. Given staff confirm each request by hand that may be fine, but it should be a decision rather than an oversight.
 
 Groups are flat by decision, not oversight, and the unused grouping tables have been removed rather than left empty. 13 groups hold 55% of the catalogue and 63 hold three articles or fewer, so browsing is lopsided and the nav is long. If that proves awkward in use, the layer is additive: a sections table and a membership table, with the views joining through them.

@@ -81,12 +81,14 @@ test('an empty allowlist lets nobody in', () => {
 test('the post-sign-in redirect cannot leave the site', () => {
   assert.equal(safeNext('/admin/baranja'), '/admin/baranja');
   assert.equal(safeNext('/admin?page=2'), '/admin?page=2');
-  // Each of these would send staff somewhere else entirely.
-  assert.equal(safeNext('//evil.example'), '/admin');
-  assert.equal(safeNext('/\\evil.example'), '/admin');
-  assert.equal(safeNext('https://evil.example'), '/admin');
-  assert.equal(safeNext('javascript:alert(1)'), '/admin');
-  assert.equal(safeNext(null), '/admin');
-  assert.equal(safeNext(undefined), '/admin');
-  assert.equal(safeNext(''), '/admin');
+  // Each of these would send someone somewhere else entirely.
+  assert.equal(safeNext('//evil.example'), '/');
+  assert.equal(safeNext('/\\evil.example'), '/');
+  assert.equal(safeNext('https://evil.example'), '/');
+  assert.equal(safeNext('javascript:alert(1)'), '/');
+  assert.equal(safeNext(null), '/');
+  assert.equal(safeNext(undefined), '/');
+  assert.equal(safeNext(''), '/');
+  // A caller may choose where a refused value lands instead.
+  assert.equal(safeNext('https://evil.example', '/admin'), '/admin');
 });

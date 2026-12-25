@@ -64,6 +64,8 @@ export type RequestInput = {
   customerEmail?: string;
   note?: string;
   items: RequestItemInput[];
+  /** The account the request belongs to. Set by the route from the session, never by the browser. */
+  userId?: number | null;
 };
 
 export type CreatedRequest = {

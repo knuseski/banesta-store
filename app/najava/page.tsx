@@ -7,7 +7,8 @@ const ERRORS: Record<string, string> = {
   invalid: 'Непотполн одговор од Google. Обидете се повторно.',
   expired: 'Најавата истече пред да заврши. Обидете се повторно.',
   google: 'Google не ја потврди најавата.',
-  forbidden: 'Оваа сметка нема пристап до админ панелот.'
+  forbidden: 'Оваа сметка нема пристап до админ панелот.',
+  blocked: 'Оваа сметка е блокирана. Обратете се во продавницата.'
 };
 
 export default async function SignInPage({
@@ -22,9 +23,10 @@ export default async function SignInPage({
   return (
     <div className="mx-auto max-w-md py-10">
       <div className="rounded-lg bg-white p-6 shadow-sm">
-        <h1 className="text-xl font-bold">Најава во админ панел</h1>
+        <h1 className="text-xl font-bold">Најава</h1>
         <p className="mt-2 text-sm text-gray-500">
-          Пристапот е ограничен на одобрени Google сметки на Банеста.
+          Најавете се со Google за да испратите барање и да го следите неговиот статус. Не се
+          потребни лозинки и не се врши онлајн плаќање.
         </p>
 
         {error && (

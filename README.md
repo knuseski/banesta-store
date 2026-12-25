@@ -47,29 +47,41 @@ npm run dev
 
 **Latin-typed Macedonian does not match.** Searching `prskalki` finds nothing; `прскалки` works. Plenty of customers type the first way, so a transliteration step in `f_search_text` is worth adding.
 
-## Admin sign-in
+## Accounts and roles
 
-`/admin` and `/api/admin/*` are behind Google sign-in. `proxy.ts` is the gate, so anything added under either prefix is protected without a per-route check.
+Sign-in is Google only, and anyone can use it: an account appears the first time someone signs in, with role `user`. Making a request needs an account, so every request has an owner, and the customer follows it at `/moi-baranja`.
 
-Four variables turn it on:
+`proxy.ts` is the gate, covering `/admin`, `/api/admin`, `/baranje`, `/moi-baranja` and `/api/requests`. Role and status are read from Postgres on each request, not from the cookie, so blocking an account or removing its admin role takes effect immediately.
 
-|                        |                                                                                                                                                                          |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `AUTH_SECRET`          | signs the session cookie. `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`                                                               |
-| `GOOGLE_CLIENT_ID`     | from a Google Cloud OAuth client                                                                                                                                         |
-| `GOOGLE_CLIENT_SECRET` | the same client                                                                                                                                                          |
-| `ADMIN_EMAILS`         | comma-separated addresses allowed in. **An empty or unset list lets nobody in**, which is deliberate: a misconfigured deployment locks the admin rather than opening it. |
+Admins manage people at **/admin/korisnici**: everything is read-only except the role and the block switch. The last active admin cannot be demoted or blocked, since that would leave nobody able to promote anyone.
 
-To create the OAuth client: Google Cloud Console → APIs & Services → Credentials → Create credentials → OAuth client ID → Web application. Add every origin the app runs on as an **Authorised redirect URI**, each ending in `/api/auth/callback`:
+Four variables:
+
+|                        |                                                                                                                                                                                                              |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `AUTH_SECRET`          | signs the session cookie. `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`                                                                                                   |
+| `GOOGLE_CLIENT_ID`     | from a Google Cloud OAuth client                                                                                                                                                                             |
+| `GOOGLE_CLIENT_SECRET` | the same client                                                                                                                                                                                              |
+| `ADMIN_EMAILS`         | the bootstrap. An address here is promoted to admin on its first sign-in, which is how the first admin exists; after that the users page decides, and a demotion sticks even if the address is still listed. |
+
+To create the OAuth client: Google Cloud Console → Google Auth Platform → Clients → Create client → Web application. Add every origin as an **Authorised redirect URI**, each ending in `/api/auth/callback`:
 
 ```
 http://localhost:3000/api/auth/callback
 https://<the Vercel domain>/api/auth/callback
 ```
 
-A redirect URI that is not registered exactly, trailing path included, fails with `redirect_uri_mismatch`. If the consent screen is in Testing rather than Published, every address in `ADMIN_EMAILS` also has to be added as a test user, and approval for publishing takes days — worth starting early if the client wants their own domain.
+A redirect URI that is not registered exactly, trailing path included, fails with `redirect_uri_mismatch`. Leave _Authorised JavaScript origins_ empty; this is a server-side flow.
 
-Sessions last twelve hours. The allowlist is checked on every request, not only at sign-in, so taking someone out of `ADMIN_EMAILS` locks them out at once.
+While the consent screen is in **Testing**, only addresses listed under _Audience → Test users_ can sign in at all — which is the whole customer base, so this has to be published before the shop is open to the public. Publishing needs a verified domain, and `vercel.app` cannot be verified: a real domain is a prerequisite for going live, not a nicety. The 7-day refresh-token expiry that Testing normally imposes does not affect us, since no refresh token is ever requested or stored.
+
+Sessions last twelve hours.
+
+## Spam
+
+Requests need an account, which is most of the defence. On top of that `lib/requests.ts` caps a request at 100 lines and 10,000 of any one article, and allows 10 requests per account per hour. None of this stops someone with many Google accounts; it stops a loop in a script and it stops a typo.
+
+The strongest remaining control is on the other side: the MSSQL job should pull only `confirmed` requests into the ERP, so nothing reaches the client's system without a person approving it in the panel.
 
 ## Deploying
 

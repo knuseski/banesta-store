@@ -24,13 +24,17 @@ Reads are server components calling `lib/catalogue.ts` directly. There is no `/a
 
 The browser never sends a price. `createRequest` takes product ids and quantities, reads prices from the database inside the transaction, and snapshots name, unit, price and VAT onto each line, so a later sync cannot change what was already agreed. Keep it that way.
 
-## Admin access
+## Accounts and roles
 
-`/admin` and `/api/admin/*` are behind Google sign-in, enforced in `proxy.ts` so a page or route added under either prefix is covered without anyone remembering to guard it. `ADMIN_EMAILS` is the whole authorisation model: an address on that list gets in, anything else does not, and an empty list lets nobody in. The list is re-read on every request, so removing someone takes effect immediately rather than when their session expires.
+Anyone can sign in with Google and gets an account with role `user`. Making a request needs one: the request is tied to the account so staff can answer it and the customer can follow it at `/moi-baranja`.
 
-`lib/auth.ts` holds the session cookie and the allowlist and must stay free of `next/headers`, which middleware cannot import; `lib/session.ts` is the server-component side. Both use Web Crypto rather than `node:crypto`, because middleware runs on the Edge runtime.
+`proxy.ts` is the gate. It covers `/admin`, `/api/admin`, `/baranje`, `/moi-baranja` and `/api/requests`, so a page or route added under any of those is protected without a per-route check. It reads role and status from Postgres on every request rather than from the cookie, which is why blocking an account or taking away its admin role bites immediately instead of when the session expires. This works because `proxy.ts` runs on the Node.js runtime — Next 16 made that the only option, and it refuses route segment config in the file.
 
-There is no auth library and no user table. Staff are a handful of Google accounts, and the sessions are signed cookies, so nothing about sign-in touches Postgres.
+`ADMIN_EMAILS` is a bootstrap, not the authorisation model: an address on it is promoted to admin on its first sign-in, which is how the first admin exists at all. After that the users page decides, and a demotion sticks even if the address is still listed. No admin is seeded in a migration, because the repository is public.
+
+The guard in `lib/users.ts` refuses the change that would leave no active admin. Without it the only way back in would be a database client.
+
+`lib/auth.ts` holds the cookie and must stay free of `next/headers`, which the proxy cannot import; `lib/session.ts` is the server-component side and is where `getCurrentUser` and `getAdminUser` live. There is no password column and none should be added while sign-in goes through Google.
 
 ## Database rules
 

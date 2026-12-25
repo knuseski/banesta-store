@@ -1,13 +1,15 @@
-// Google sign-in for /admin, with a fixed list of addresses allowed through.
+// Google sign-in: the cookie, and the bootstrap list that names the first admin.
 //
-// No auth library. The whole requirement is one provider and an allowlist, which is less code than
-// configuring next-auth would be, and next-auth is still beta against Next 16.
+// No auth library. One provider and a signed cookie is less code than configuring next-auth would
+// be, and next-auth is still beta against Next 16. Who may do what is decided by the account's
+// role in Postgres, not here — see lib/users.ts.
 //
-// Everything here uses Web Crypto rather than node:crypto, because middleware runs on the Edge
-// runtime where node:crypto is not available. The same functions then work in route handlers too.
+// Signing uses Web Crypto rather than node:crypto. Nothing forces that any more — Next 16 runs
+// proxy.ts on Node — but it is the one API available in every runtime, so this module stays usable
+// wherever it is imported.
 //
-// This module stays free of next/headers so middleware can import it. Reading the session out of
-// an incoming request lives in lib/session.ts.
+// It stays free of next/headers, which the proxy cannot import. Reading the account behind a
+// request lives in lib/session.ts.
 
 export const SESSION_COOKIE = 'banesta_session';
 export const STATE_COOKIE = 'banesta_oauth_state';
@@ -130,10 +132,10 @@ export async function verifySession(
  * can choose the destination can otherwise send staff to a convincing copy of the admin. Both
  * `//evil.example` and `/\evil.example` are rejected, since browsers follow either off-site.
  */
-export function safeNext(raw: string | null | undefined): string {
-  if (!raw) return '/admin';
-  if (!raw.startsWith('/')) return '/admin';
-  if (raw.startsWith('//') || raw.startsWith('/\\')) return '/admin';
+export function safeNext(raw: string | null | undefined, fallback = '/'): string {
+  if (!raw) return fallback;
+  if (!raw.startsWith('/')) return fallback;
+  if (raw.startsWith('//') || raw.startsWith('/\\')) return fallback;
   return raw;
 }
 

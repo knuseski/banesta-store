@@ -1,24 +1,32 @@
-import { getAdminSession } from '@/lib/session';
+import Link from 'next/link';
+import { getAdminUser } from '@/lib/session';
 
-// Middleware already guarantees a session here; this only shows who it belongs to and offers the
-// way out.
+const TABS = [
+  { href: '/admin', label: 'Категории' },
+  { href: '/admin/baranja', label: 'Барања' },
+  { href: '/admin/korisnici', label: 'Корисници' }
+];
+
+// The proxy already guarantees an admin here; this is the panel's own navigation. Signing out
+// lives in the site header, so there is no second button for it.
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const session = await getAdminSession();
+  const admin = await getAdminUser();
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white px-4 py-3 text-sm shadow-sm">
-        <span className="text-gray-500">
-          Најавени сте како <span className="font-medium text-gray-900">{session?.email}</span>
-        </span>
-        <form action="/api/auth/signout" method="post">
-          <button
-            type="submit"
-            className="rounded-md border border-gray-300 px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-50"
-          >
-            Одјава
-          </button>
-        </form>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white px-4 py-3 shadow-sm">
+        <nav className="flex flex-wrap gap-1">
+          {TABS.map((tab) => (
+            <Link
+              key={tab.href}
+              href={tab.href}
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-100"
+            >
+              {tab.label}
+            </Link>
+          ))}
+        </nav>
+        <span className="text-sm font-medium text-gray-900">{admin?.email}</span>
       </div>
       {children}
     </>

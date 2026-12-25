@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { setCategoryVisibility } from '@/lib/admin';
-import { getAdminSession } from '@/lib/session';
+import { getAdminUser } from '@/lib/session';
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   // Middleware already blocks this path, so reaching here unauthenticated should be impossible.
   // Checking again anyway keeps the route safe on its own, should the matcher ever be narrowed.
-  if (!(await getAdminSession())) {
+  if (!(await getAdminUser())) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
   }
 

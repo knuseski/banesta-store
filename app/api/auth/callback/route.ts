@@ -3,15 +3,14 @@ import {
   SESSION_COOKIE,
   SESSION_TTL_SECONDS,
   STATE_COOKIE,
-  adminEmails,
   authSecret,
   baseUrl,
   cookieOptions,
-  isAllowed,
   redirectUri,
   safeNext,
   signSession
 } from '@/lib/auth';
+import { upsertUserOnLogin } from '@/lib/users';
 
 type GoogleClaims = {
   aud?: string;
@@ -20,6 +19,8 @@ type GoogleClaims = {
   email?: string;
   email_verified?: boolean | string;
   name?: string;
+  picture?: string;
+  sub?: string;
 };
 
 /**
@@ -100,12 +101,26 @@ export async function GET(request: NextRequest) {
   if (claims.aud !== clientId || !issuerOk || !verified || !current)
     return failure(request, 'google');
 
-  if (!isAllowed(claims.email, adminEmails())) return failure(request, 'forbidden', claims.email);
+  // Anyone with a Google account may have an account here; what it can do is decided by its role,
+  // which starts at 'user'. The only gate at this point is whether an admin has blocked it.
+  let user;
+  try {
+    user = await upsertUserOnLogin({
+      email: claims.email,
+      name: claims.name,
+      pictureUrl: claims.picture,
+      googleSub: claims.sub
+    });
+  } catch (err) {
+    console.error('could not record the sign-in', err);
+    return failure(request, 'google');
+  }
+  if (user.status !== 'active') return failure(request, 'blocked', user.email);
 
   const session = await signSession(
     {
-      email: claims.email.trim().toLowerCase(),
-      name: claims.name?.trim() || claims.email,
+      email: user.email,
+      name: user.name ?? user.email,
       exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS
     },
     secret
