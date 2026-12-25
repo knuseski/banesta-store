@@ -10,5 +10,9 @@ export default async function RequestPage() {
   const user = await getCurrentUser();
   if (!user) redirect('/najava?next=%2Fbaranje');
 
+  // The basket is gone from an admin's nav, but the URL still exists and a bookmark or an old tab
+  // will reach it. For them the interesting list is every customer's requests, not an empty cart.
+  if (user.role === 'admin') redirect('/admin/baranja');
+
   return <RequestForm accountName={user.name ?? ''} accountEmail={user.email} />;
 }

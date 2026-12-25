@@ -5,7 +5,7 @@ import { AddToRequest } from './AddToRequest';
 
 // A server component: no JavaScript ships for it, and the markup is in the HTML for search engines.
 // Only the button inside it is interactive.
-export function ProductCard({ product }: { product: Product }) {
+export function ProductCard({ product, isAdmin = false }: { product: Product; isAdmin?: boolean }) {
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-lg bg-white shadow-sm transition hover:shadow-md">
       <Link href={`/proizvod/${product.id}`} className="block">
@@ -45,7 +45,16 @@ export function ProductCard({ product }: { product: Product }) {
             </span>
           )}
         </div>
-        <AddToRequest product={product} />
+        {isAdmin ? (
+          <Link
+            href={`/proizvod/${product.id}`}
+            className="mt-2 w-full rounded-md border border-gray-300 px-3 py-2 text-center text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+          >
+            Види детали
+          </Link>
+        ) : (
+          <AddToRequest product={product} />
+        )}
       </div>
     </article>
   );

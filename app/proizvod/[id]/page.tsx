@@ -5,6 +5,7 @@ import { getProduct, getRelatedProducts } from '@/lib/catalogue';
 import { formatDen, formatQty } from '@/lib/format';
 import { AddToRequest } from '@/components/AddToRequest';
 import { ProductCard } from '@/components/ProductCard';
+import { getCurrentUser } from '@/lib/session';
 
 type Params = { id: string };
 
@@ -29,7 +30,8 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
   const product = await getProduct(Number(id));
   if (!product) notFound();
 
-  const related = await getRelatedProducts(product);
+  const [related, user] = await Promise.all([getRelatedProducts(product), getCurrentUser()]);
+  const isAdmin = user?.role === 'admin';
 
   const spec = (label: string, value: string | null) =>
     value ? (
@@ -104,7 +106,7 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
           </dl>
 
           <div className="mt-auto">
-            <AddToRequest product={product} />
+            {!isAdmin && <AddToRequest product={product} />}
             <p className="mt-2 text-xs text-gray-500">
               Барањето не е нарачка и не се плаќа онлајн. Ве контактираме за потврда, а плаќањето и
               преземањето се во продавница.
@@ -118,7 +120,7 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
           <h2 className="mb-4 text-lg font-semibold">Слични производи</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {related.map((p) => (
-              <ProductCard key={p.id} product={p} />
+              <ProductCard key={p.id} product={p} isAdmin={isAdmin} />
             ))}
           </div>
         </section>

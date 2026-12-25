@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { getBrands, getCategories, listProducts } from '@/lib/catalogue';
 import { CatalogueFilters } from '@/components/CatalogueFilters';
 import { ProductCard } from '@/components/ProductCard';
+import { getCurrentUser } from '@/lib/session';
 import { Pager } from '@/components/Pager';
 
 type SearchParams = Record<string, string | undefined>;
@@ -22,7 +23,7 @@ export default async function CataloguePage({
 }) {
   const params = await searchParams;
 
-  const [categories, brands, page] = await Promise.all([
+  const [categories, brands, page, user] = await Promise.all([
     getCategories(),
     getBrands(),
     listProducts({
@@ -31,8 +32,10 @@ export default async function CataloguePage({
       brandId: toInt(params.brand),
       inStockOnly: params.inStock === '1',
       page: toInt(params.page) ?? 1
-    })
+    }),
+    getCurrentUser()
   ]);
+  const isAdmin = user?.role === 'admin';
 
   return (
     <>
@@ -53,7 +56,7 @@ export default async function CataloguePage({
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {page.items.map((product) => (
-            <ProductCard key={product.id} product={product} />
+            <ProductCard key={product.id} product={product} isAdmin={isAdmin} />
           ))}
         </div>
       )}

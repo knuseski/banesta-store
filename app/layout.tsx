@@ -27,17 +27,26 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <span className="block text-sm text-white/70">Системи за наводнување и опрема</span>
             </Link>
             <nav className="flex flex-wrap items-center gap-2">
-              <CartBadge />
+              {/* An admin does not shop: no basket, and the requests they care about are every
+                  customer's rather than their own. The proxy is what enforces the difference;
+                  the nav only stops offering what the role cannot use. */}
+              {user?.role === 'admin' ? (
+                <>
+                  <Link href="/admin/baranja" className={NAV_LINK}>
+                    Барања
+                  </Link>
+                  <Link href="/admin" className={NAV_LINK}>
+                    Админ
+                  </Link>
+                </>
+              ) : (
+                <CartBadge />
+              )}
               {user ? (
                 <>
-                  <Link href="/moi-baranja" className={NAV_LINK}>
-                    Мои барања
-                  </Link>
-                  {/* Only admins are shown the panel. The proxy is what enforces it; hiding the
-                      link just keeps the admin out of every customer's view. */}
-                  {user.role === 'admin' && (
-                    <Link href="/admin" className={NAV_LINK}>
-                      Админ
+                  {user.role !== 'admin' && (
+                    <Link href="/moi-baranja" className={NAV_LINK}>
+                      Мои барања
                     </Link>
                   )}
                   <form action="/api/auth/signout" method="post">

@@ -1,3 +1,4 @@
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { SESSION_COOKIE, authSecret, verifySession, type Session } from '@/lib/auth';
 import { getUserByEmail, type User } from '@/lib/users';
@@ -18,14 +19,17 @@ export async function getSession(): Promise<Session | null> {
  * The role and status come from the database on every call rather than from the cookie, so
  * blocking an account or taking away its admin role takes effect on the next request instead of
  * whenever the session happens to expire. The cookie only says who someone is.
+ *
+ * Cached for the duration of one request: the layout and the page both ask, and that should not
+ * be two round trips to Postgres.
  */
-export async function getCurrentUser(): Promise<User | null> {
+export const getCurrentUser = cache(async (): Promise<User | null> => {
   const session = await getSession();
   if (!session) return null;
   const user = await getUserByEmail(session.email);
   if (!user || user.status !== 'active') return null;
   return user;
-}
+});
 
 /** The signed-in account, only if it may use the admin. */
 export async function getAdminUser(): Promise<User | null> {
