@@ -1,6 +1,6 @@
 # Postgres: the database the shop reads
 
-The shop never talks to their MSSQL. It reads this, and this is a mirror of their catalogue plus the things their ERP does not have. In production it is managed Postgres on DigitalOcean; locally it is the `postgres` service in `../docker-compose.yml`, on port 55432.
+The shop never talks to their MSSQL. It reads this, and this is a mirror of their catalogue plus the things their ERP does not have. In production it is managed Postgres on DigitalOcean; locally it is the `postgres` service in `../../docker/docker-compose.yml`, on port 55432.
 
 ## The one rule
 
