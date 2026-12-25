@@ -3,6 +3,7 @@ import { getBrands, getCategories, listProducts } from '@/lib/catalogue';
 import { CatalogueFilters } from '@/components/CatalogueFilters';
 import { ProductCard } from '@/components/ProductCard';
 import { getCurrentUser } from '@/lib/session';
+import { parseId } from '@/lib/params';
 import { Pager } from '@/components/Pager';
 
 type SearchParams = Record<string, string | undefined>;
@@ -11,9 +12,11 @@ type SearchParams = Record<string, string | undefined>;
 // request: stock and prices are never staler than the last sync, and the catalogue is in the HTML
 // for search engines.
 
+// Filters come straight off the query string, so they carry whatever was typed. A value that is
+// not a positive integer is no filter at all; 1e99 in particular is finite and positive but
+// overflows a bigint, which Postgres answers with an error rather than an empty result.
 function toInt(value: string | undefined): number | undefined {
-  const n = Number(value);
-  return Number.isFinite(n) && n > 0 ? n : undefined;
+  return value === undefined ? undefined : (parseId(value) ?? undefined);
 }
 
 export default async function CataloguePage({

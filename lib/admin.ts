@@ -1,4 +1,4 @@
-import { query } from './db';
+import { query, queryOne } from './db';
 
 export type AdminCategory = {
   id: number;
@@ -56,4 +56,61 @@ export async function getRequests(): Promise<AdminRequest[]> {
         ORDER BY r.created_at DESC
         LIMIT 100
     `);
+}
+
+export type AdminRequestItem = {
+  id: number;
+  productId: number;
+  productName: string;
+  catalogNumber: string | null;
+  unit: string | null;
+  unitPrice: number;
+  vatRate: number | null;
+  quantity: number;
+  lineTotal: number;
+};
+
+export type AdminRequestDetail = AdminRequest & {
+  accountEmail: string | null;
+  updatedAt: string;
+  confirmedAt: string | null;
+  collectedAt: string | null;
+  cancelledAt: string | null;
+  items: AdminRequestItem[];
+};
+
+// One request in full. The lines are the snapshot taken when it was submitted, not a fresh read of
+// the catalogue: a sync since then may have moved the price, and what the customer was quoted is
+// what the shop has to honour.
+export async function getRequest(id: number): Promise<AdminRequestDetail | null> {
+  const head = await queryOne<Omit<AdminRequestDetail, 'items'>>(
+    `SELECT r.id, r.reference, r.status,
+                r.customer_name AS "customerName", r.customer_phone AS "customerPhone",
+                r.customer_email AS "customerEmail", r.note, r.total,
+                to_char(r.created_at,   'DD.MM.YYYY HH24:MI') AS "createdAt",
+                to_char(r.updated_at,   'DD.MM.YYYY HH24:MI') AS "updatedAt",
+                to_char(r.confirmed_at, 'DD.MM.YYYY HH24:MI') AS "confirmedAt",
+                to_char(r.collected_at, 'DD.MM.YYYY HH24:MI') AS "collectedAt",
+                to_char(r.cancelled_at, 'DD.MM.YYYY HH24:MI') AS "cancelledAt",
+                u.email AS "accountEmail",
+                (SELECT count(*) FROM request_items i WHERE i.request_id = r.id) AS "itemCount"
+         FROM requests r
+         LEFT JOIN users u ON u.id = r.user_id
+         WHERE r.id = $1`,
+    [id]
+  );
+  if (!head) return null;
+
+  const items = await query<AdminRequestItem>(
+    `SELECT id, product_id AS "productId", product_name AS "productName",
+                catalog_number AS "catalogNumber", unit,
+                unit_price AS "unitPrice", vat_rate AS "vatRate",
+                quantity, line_total AS "lineTotal"
+         FROM request_items
+         WHERE request_id = $1
+         ORDER BY id`,
+    [id]
+  );
+
+  return { ...head, items };
 }

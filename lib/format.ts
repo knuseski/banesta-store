@@ -11,3 +11,17 @@ export function formatQty(value: number, unit: string | null): string {
   const rounded = Number.isInteger(value) ? String(value) : value.toFixed(2).replace('.', ',');
   return unit ? `${rounded} ${unit}` : rounded;
 }
+
+// The five request states, in the words the shop uses. A third page is about to need them, so they
+// live here rather than being copied again.
+export const STATUS_LABELS: Record<string, string> = {
+  new: 'Ново',
+  confirmed: 'Потврдено',
+  ready: 'Подготвено',
+  collected: 'Преземено',
+  cancelled: 'Откажано'
+};
+
+export function statusLabel(status: string): string {
+  return STATUS_LABELS[status] ?? status;
+}

@@ -2,15 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/session';
 import { getRequestsForUser } from '@/lib/requests';
-import { formatDen } from '@/lib/format';
-
-const STATUS_LABELS: Record<string, string> = {
-  new: 'Примено',
-  confirmed: 'Потврдено',
-  ready: 'Подготвено за преземање',
-  collected: 'Преземено',
-  cancelled: 'Откажано'
-};
+import { formatDen, statusLabel } from '@/lib/format';
 
 const STATUS_STYLES: Record<string, string> = {
   new: 'bg-gray-100 text-gray-700',
@@ -51,7 +43,7 @@ export default async function MyRequestsPage() {
                 <span
                   className={`rounded-full px-3 py-1 text-xs font-medium ${STATUS_STYLES[request.status] ?? 'bg-gray-100 text-gray-700'}`}
                 >
-                  {STATUS_LABELS[request.status] ?? request.status}
+                  {statusLabel(request.status)}
                 </span>
               </div>
               <p className="mt-2 line-clamp-2 text-sm text-gray-600">{request.items}</p>

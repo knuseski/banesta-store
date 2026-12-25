@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getProduct, getRelatedProducts } from '@/lib/catalogue';
+import { parseId } from '@/lib/params';
 import { formatDen, formatQty } from '@/lib/format';
 import { AddToRequest } from '@/components/AddToRequest';
 import { ProductCard } from '@/components/ProductCard';
@@ -13,7 +14,8 @@ type Params = { id: string };
 // article rather than the site default.
 export async function generateMetadata({ params }: { params: Promise<Params> }): Promise<Metadata> {
   const { id } = await params;
-  const product = await getProduct(Number(id));
+  const productId = parseId(id);
+  const product = productId === null ? null : await getProduct(productId);
   if (!product) return { title: 'Производот не е најден' };
 
   const descriptor = [product.brandName, product.categoryName].filter(Boolean).join(', ');
@@ -27,7 +29,9 @@ export async function generateMetadata({ params }: { params: Promise<Params> }):
 
 export default async function ProductPage({ params }: { params: Promise<Params> }) {
   const { id } = await params;
-  const product = await getProduct(Number(id));
+  const productId = parseId(id);
+  if (productId === null) notFound();
+  const product = await getProduct(productId);
   if (!product) notFound();
 
   const [related, user] = await Promise.all([getRelatedProducts(product), getCurrentUser()]);

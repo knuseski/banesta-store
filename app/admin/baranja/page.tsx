@@ -1,14 +1,6 @@
 import Link from 'next/link';
 import { getRequests } from '@/lib/admin';
-import { formatDen } from '@/lib/format';
-
-const STATUS_LABELS: Record<string, string> = {
-  new: 'Ново',
-  confirmed: 'Потврдено',
-  ready: 'Подготвено',
-  collected: 'Преземено',
-  cancelled: 'Откажано'
-};
+import { formatDen, statusLabel } from '@/lib/format';
 
 // Requests arrive constantly; a build-time snapshot would show none of them.
 export const dynamic = 'force-dynamic';
@@ -54,14 +46,21 @@ export default async function AdminRequestsPage() {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {requests.map((r) => (
-                <tr key={r.id}>
-                  <td className="px-4 py-2 font-medium">{r.reference}</td>
+                <tr key={r.id} className="transition hover:bg-gray-50">
+                  <td className="px-4 py-2 font-medium">
+                    <Link
+                      href={`/admin/baranja/${r.id}`}
+                      className="text-primary-700 hover:underline"
+                    >
+                      {r.reference}
+                    </Link>
+                  </td>
                   <td className="px-4 py-2 text-gray-500">{r.createdAt}</td>
                   <td className="px-4 py-2">{r.customerName}</td>
                   <td className="px-4 py-2">{r.customerPhone}</td>
                   <td className="px-4 py-2 text-right">{r.itemCount}</td>
                   <td className="px-4 py-2 text-right font-semibold">{formatDen(r.total)} ден</td>
-                  <td className="px-4 py-2">{STATUS_LABELS[r.status] ?? r.status}</td>
+                  <td className="px-4 py-2">{statusLabel(r.status)}</td>
                 </tr>
               ))}
             </tbody>
