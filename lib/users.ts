@@ -141,3 +141,11 @@ export async function setUserStatus(id: number, status: UserStatus): Promise<Use
   if (!rows[0]) throw new UserError('no such user');
   return toUser(rows[0]);
 }
+
+/** Where a new request should be announced: every admin who can still sign in. */
+export async function listAdminEmails(): Promise<string[]> {
+  const { rows } = await pool.query<{ email: string }>(
+    `SELECT email FROM users WHERE role = 'admin' AND status = 'active' ORDER BY email`
+  );
+  return rows.map((r) => r.email);
+}

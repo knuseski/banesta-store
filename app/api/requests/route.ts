@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createRequest, RequestError } from '@/lib/requests';
 import { getCurrentUser } from '@/lib/session';
+import { sendNewRequestEmails } from '@/lib/mail';
 import type { RequestInput } from '@/lib/types';
 
 export async function POST(request: Request) {
@@ -34,6 +35,11 @@ export async function POST(request: Request) {
       })),
       userId: user.id
     });
+    // After the transaction, never inside it: a rolled back request that has already told the
+    // customer it was received would be a lie nobody can retract. Awaited rather than left running,
+    // because a serverless function is free to stop the moment it has answered, and sendNewRequestEmails
+    // swallows its own failures so a refused address cannot turn a saved request into an error.
+    await sendNewRequestEmails(created.id);
     return NextResponse.json(created, { status: 201 });
   } catch (err) {
     if (err instanceof RequestError) {

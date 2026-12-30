@@ -1,5 +1,7 @@
 import { pool, query, queryOne } from './db';
 import type { CreatedRequest, RequestInput } from './types';
+import type { NotifiableRequest } from './types-mail';
+export type { NotifiableRequest };
 
 export class RequestError extends Error {}
 
@@ -187,5 +189,32 @@ export async function getRequestForUser(
     [requestId]
   );
 
+  return { ...head, items };
+}
+
+/**
+ * A request as the notification emails need it: both sides of the message, in one read.
+ *
+ * Unscoped by user, unlike getRequestForUser, because nobody is asking for it — the server reads
+ * back what it has just written, after the transaction, to say what was actually stored rather
+ * than what it believed it was storing.
+ */
+export async function getRequestForNotification(
+  requestId: number
+): Promise<NotifiableRequest | null> {
+  const head = await queryOne<Omit<NotifiableRequest, 'items'>>(
+    `SELECT id, reference, customer_name AS "customerName", customer_phone AS "customerPhone",
+            customer_email AS "customerEmail", note, total,
+            to_char(created_at, 'DD.MM.YYYY HH24:MI') AS "createdAt"
+       FROM requests WHERE id = $1`,
+    [requestId]
+  );
+  if (!head) return null;
+
+  const items = await query<NotifiableRequest['items'][number]>(
+    `SELECT product_name AS "productName", unit, unit_price AS "unitPrice", quantity
+       FROM request_items WHERE request_id = $1 ORDER BY id`,
+    [requestId]
+  );
   return { ...head, items };
 }
