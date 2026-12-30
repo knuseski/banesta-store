@@ -44,15 +44,6 @@ function table(request: NotifiableRequest): string {
     </table>`;
 }
 
-// A link an email client will render as something to press. Inline styles only, and a plain anchor
-// rather than anything clever: Gmail, Outlook and Apple Mail each strip a different half of a
-// stylesheet, and a button that fails to draw must still read as a link.
-function button(label: string, href: string): string {
-  return `<p style="margin:20px 0 0">
-      <a href="${escape(href)}" style="display:inline-block;background:#15803d;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-size:14px;font-weight:600">${escape(label)}</a>
-    </p>`;
-}
-
 function wrap(
   heading: string,
   intro: string,
@@ -65,8 +56,7 @@ function wrap(
       <p style="margin:0 0 16px;color:#555">${escape(intro)}</p>
       ${table(request)}
       ${request.note ? `<p style="margin:16px 0 0"><strong>Забелешка:</strong> ${escape(request.note)}</p>` : ''}
-      ${action ? button(action.label, action.href) : ''}
-      <p style="margin:16px 0 0;font-size:13px;color:#555">${escape(outro)}</p>
+      <p style="margin:16px 0 0;font-size:13px;color:#555">${escape(outro)}${action ? ` <a href="${escape(action.href)}" style="color:#15803d">${escape(action.label)}</a>` : ''}</p>
     </div>`;
 }
 
@@ -100,7 +90,7 @@ export function staffNotice(request: NotifiableRequest, baseUrl: string): Messag
   const intro = `${request.customerName} · ${request.customerPhone}${request.customerEmail ? ` · ${request.customerEmail}` : ''}`;
   // Absolute, because a relative path in an email resolves against the mail client and goes nowhere.
   const href = `${baseUrl.replace(/\/+$/, '')}/admin/baranja/${request.id}`;
-  const outro = 'Барањето чека преглед во админ панелот.';
+  const outro = 'Барањето чека преглед во админ панелот:';
   return {
     subject: `Ново барање ${request.reference} — ${request.customerName}`,
     text: [
@@ -119,7 +109,7 @@ export function staffNotice(request: NotifiableRequest, baseUrl: string): Messag
       href
     ].join('\n'),
     html: wrap(`Ново барање ${request.reference}`, intro, request, outro, {
-      label: 'Види го барањето',
+      label: 'види го барањето',
       href
     })
   };

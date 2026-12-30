@@ -43,12 +43,13 @@ test('staff get the phone number, which is how they actually answer', () => {
   assert.match(mail.text, /070123456/);
 });
 
-test('the link to the request is absolute and pressable', () => {
+test('the link to the request is absolute, and a link rather than a button', () => {
   // A relative path in an email resolves against the mail client, not the shop, so it goes nowhere.
   const mail = staffNotice(request, SITE);
   assert.ok(mail.text.includes(`${SITE}/admin/baranja/42`));
   assert.ok(mail.html.includes(`href="${SITE}/admin/baranja/42"`));
-  assert.match(mail.html, /Види го барањето/);
+  assert.match(mail.html, /види го барањето/);
+  assert.ok(!/padding:10px|border-radius:6px/.test(mail.html));
 });
 
 test('a trailing slash on the configured address does not double up', () => {
