@@ -72,7 +72,7 @@ export async function sendNewRequestEmails(requestId: number): Promise<void> {
 
     const results = await Promise.allSettled([
       request.customerEmail
-        ? send([request.customerEmail], customerConfirmation(request))
+        ? send([request.customerEmail], customerConfirmation(request, siteUrl()))
         : Promise.resolve(),
       send(admins, staffNotice(request, siteUrl()))
     ]);

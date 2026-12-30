@@ -21,7 +21,7 @@ const request: NotifiableRequest = {
 };
 
 test('the customer is told what they asked for, with the reference to quote back', () => {
-  const mail = customerConfirmation(request);
+  const mail = customerConfirmation(request, SITE);
   assert.match(mail.subject, /BNS-2026-00011/);
   for (const item of request.items) assert.ok(mail.text.includes(item.productName));
   assert.match(mail.text, /1.?234[.,]50/);
@@ -31,7 +31,7 @@ test('the customer is told what they asked for, with the reference to quote back
 test('the customer is told it is not an order and nothing was charged', () => {
   // The shop takes no payment and nothing is reserved until staff answer. Saying so in the one
   // message a customer is certain to read is what stops them expecting goods to be put aside.
-  const mail = customerConfirmation(request);
+  const mail = customerConfirmation(request, SITE);
   assert.match(mail.text, /не е нарачка/);
   assert.match(mail.text, /не е наплатено/);
   assert.match(mail.text, /продавница/);
@@ -58,9 +58,9 @@ test('a trailing slash on the configured address does not double up', () => {
 });
 
 test('a note is carried when there is one and left out when there is not', () => {
-  assert.ok(!customerConfirmation(request).text.includes('Забелешка'));
+  assert.ok(!customerConfirmation(request, SITE).text.includes('Забелешка'));
   const withNote = { ...request, note: 'Ќе дојдам во сабота' };
-  assert.match(customerConfirmation(withNote).text, /Забелешка: Ќе дојдам во сабота/);
+  assert.match(customerConfirmation(withNote, SITE).text, /Забелешка: Ќе дојдам во сабота/);
   assert.match(staffNotice(withNote, SITE).text, /Забелешка: Ќе дојдам во сабота/);
 });
 
@@ -72,7 +72,7 @@ test('an address the shop does not have is simply not printed', () => {
 test('a product name with a quote in it cannot break the markup', () => {
   // Their ERP is full of names like 'ПЕ ОГРЛИЦА Ф 25Х3/4"', so this is the ordinary case here
   // rather than a hostile one, and an unescaped quote would end an attribute mid-table.
-  const mail = customerConfirmation(request);
+  const mail = customerConfirmation(request, SITE);
   assert.ok(mail.html.includes('25Х3/4&quot;'));
   assert.ok(!mail.html.includes('25Х3/4"'));
 });
@@ -82,4 +82,19 @@ test('the markup escapes anything a customer typed into the note', () => {
   const mail = staffNotice(nasty, SITE);
   assert.ok(!mail.html.includes('<script>'));
   assert.ok(mail.html.includes('&lt;script&gt;'));
+});
+
+test('the customer gets a way back to their own request', () => {
+  // Accounts exist so a customer can follow what the shop answers. A confirmation with no link
+  // leaves them to remember the address, which is most of the reason they would not come back.
+  const mail = customerConfirmation(request, SITE);
+  assert.ok(mail.text.includes(`${SITE}/moi-baranja/42`));
+  assert.ok(mail.html.includes(`href="${SITE}/moi-baranja/42"`));
+  assert.match(mail.html, /следете го барањето/);
+});
+
+test('the customer is never pointed at the admin panel', () => {
+  const mail = customerConfirmation(request, SITE);
+  assert.ok(!mail.text.includes('/admin'));
+  assert.ok(!mail.html.includes('/admin'));
 });

@@ -48,22 +48,27 @@ function wrap(
   heading: string,
   intro: string,
   request: NotifiableRequest,
-  outro: string,
-  action?: { label: string; href: string }
+  parts: { action?: { lead: string; label: string; href: string }; outro?: string }
 ): string {
+  const { action, outro } = parts;
   return `<div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#111;max-width:640px">
       <h2 style="margin:0 0 4px">${escape(heading)}</h2>
       <p style="margin:0 0 16px;color:#555">${escape(intro)}</p>
       ${table(request)}
       ${request.note ? `<p style="margin:16px 0 0"><strong>Забелешка:</strong> ${escape(request.note)}</p>` : ''}
-      <p style="margin:16px 0 0;font-size:13px;color:#555">${escape(outro)}${action ? ` <a href="${escape(action.href)}" style="color:#15803d">${escape(action.label)}</a>` : ''}</p>
+      ${action ? `<p style="margin:16px 0 0;font-size:13px;color:#555">${escape(action.lead)} <a href="${escape(action.href)}" style="color:#15803d">${escape(action.label)}</a></p>` : ''}
+      ${outro ? `<p style="margin:16px 0 0;font-size:13px;color:#555">${escape(outro)}</p>` : ''}
     </div>`;
 }
 
 // What the customer gets: the same list they just submitted, so they have it in writing, and a
 // plain reminder that nothing has been charged and nothing is reserved until the shop answers.
-export function customerConfirmation(request: NotifiableRequest): Message {
+export function customerConfirmation(request: NotifiableRequest, baseUrl: string): Message {
   const intro = `Барање ${request.reference} од ${request.createdAt}`;
+  // Where the customer follows what the shop answers: the status, and any line whose quantity was
+  // cut. Without it the only way back is to remember the address and sign in again.
+  const href = `${baseUrl.replace(/\/+$/, '')}/moi-baranja/${request.id}`;
+  const lead = 'Статусот на барањето можете да го следите тука:';
   const outro =
     'Ова е потврда дека барањето е примено, не е нарачка и не е наплатено. Ќе ве контактираме откако ќе ги провериме количините. Плаќањето и преземањето се во продавница.';
   return {
@@ -78,9 +83,15 @@ export function customerConfirmation(request: NotifiableRequest): Message {
       `Вкупно: ${formatDen(request.total)} ден`,
       ...(request.note ? ['', `Забелешка: ${request.note}`] : []),
       '',
+      lead,
+      href,
+      '',
       outro
     ].join('\n'),
-    html: wrap(`Здраво ${request.customerName},`, intro, request, outro)
+    html: wrap(`Здраво ${request.customerName},`, intro, request, {
+      action: { lead, label: 'следете го барањето', href },
+      outro
+    })
   };
 }
 
@@ -90,7 +101,7 @@ export function staffNotice(request: NotifiableRequest, baseUrl: string): Messag
   const intro = `${request.customerName} · ${request.customerPhone}${request.customerEmail ? ` · ${request.customerEmail}` : ''}`;
   // Absolute, because a relative path in an email resolves against the mail client and goes nowhere.
   const href = `${baseUrl.replace(/\/+$/, '')}/admin/baranja/${request.id}`;
-  const outro = 'Барањето чека преглед во админ панелот:';
+  const lead = 'Барањето чека преглед во админ панелот:';
   return {
     subject: `Ново барање ${request.reference} — ${request.customerName}`,
     text: [
@@ -105,12 +116,11 @@ export function staffNotice(request: NotifiableRequest, baseUrl: string): Messag
       `Вкупно: ${formatDen(request.total)} ден`,
       ...(request.note ? ['', `Забелешка: ${request.note}`] : []),
       '',
-      outro,
+      lead,
       href
     ].join('\n'),
-    html: wrap(`Ново барање ${request.reference}`, intro, request, outro, {
-      label: 'види го барањето',
-      href
+    html: wrap(`Ново барање ${request.reference}`, intro, request, {
+      action: { lead, label: 'види го барањето', href }
     })
   };
 }
