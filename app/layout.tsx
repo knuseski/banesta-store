@@ -40,7 +40,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
                   </Link>
                 </>
               ) : (
-                <CartBadge />
+                <CartBadge signedIn={!!user} />
               )}
               {user ? (
                 <>
