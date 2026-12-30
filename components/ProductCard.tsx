@@ -53,7 +53,10 @@ export function ProductCard({
             </span>
           )}
         </div>
-        {isAdmin ? (
+        {isAdmin || !signedIn ? (
+          // An admin does not shop, and a signed-out visitor cannot send a request, so neither is
+          // offered a basket. The card sends them to the product instead, and it is the product
+          // page that asks a visitor to sign in.
           <Link
             href={`/proizvod/${product.id}`}
             className="mt-2 w-full rounded-md border border-gray-300 px-3 py-2 text-center text-sm font-medium text-gray-700 transition hover:bg-gray-50"
