@@ -7,6 +7,8 @@ import { formatDen, formatQty } from '@/lib/format';
 import { AddToRequest } from '@/components/AddToRequest';
 import { ProductCard } from '@/components/ProductCard';
 import { getCurrentUser } from '@/lib/session';
+import { getProductImages } from '@/lib/images';
+import { ProductImages } from '@/components/ProductImages';
 
 type Params = { id: string };
 
@@ -36,6 +38,8 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
 
   const [related, user] = await Promise.all([getRelatedProducts(product), getCurrentUser()]);
   const isAdmin = user?.role === 'admin';
+  // Only the panel below needs the whole list; everyone else is served by the view's primary_image.
+  const images = isAdmin ? await getProductImages(product.id) : [];
 
   const spec = (label: string, value: string | null) =>
     value ? (
@@ -118,6 +122,10 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
           </div>
         </div>
       </div>
+
+      {isAdmin && (
+        <ProductImages productId={product.id} productName={product.name} images={images} />
+      )}
 
       {related.length > 0 && (
         <section className="mt-10">
