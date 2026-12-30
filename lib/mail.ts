@@ -16,6 +16,20 @@ export function mailConfigured(): boolean {
   return Boolean(process.env.RESEND_API_KEY?.trim());
 }
 
+/**
+ * Where the links in an email should point.
+ *
+ * The same order lib/auth.ts uses, minus the request: nothing is handling one by the time mail goes
+ * out. AUTH_URL is what pins a deployment to one hostname, so a link in an email lands where the
+ * Google sign-in will also work, rather than on a per-deployment URL that refuses it.
+ */
+export function siteUrl(): string {
+  const configured = process.env.AUTH_URL?.trim();
+  if (configured) return configured.replace(/\/+$/, '');
+  if (process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`;
+  return 'http://localhost:3000';
+}
+
 async function send(to: string[], message: Message): Promise<void> {
   if (to.length === 0) return;
   const resend = new Resend(process.env.RESEND_API_KEY);
@@ -60,7 +74,7 @@ export async function sendNewRequestEmails(requestId: number): Promise<void> {
       request.customerEmail
         ? send([request.customerEmail], customerConfirmation(request))
         : Promise.resolve(),
-      send(admins, staffNotice(request))
+      send(admins, staffNotice(request, siteUrl()))
     ]);
     for (const [index, result] of results.entries()) {
       if (result.status === 'rejected') {

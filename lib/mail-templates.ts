@@ -44,12 +44,28 @@ function table(request: NotifiableRequest): string {
     </table>`;
 }
 
-function wrap(heading: string, intro: string, request: NotifiableRequest, outro: string): string {
+// A link an email client will render as something to press. Inline styles only, and a plain anchor
+// rather than anything clever: Gmail, Outlook and Apple Mail each strip a different half of a
+// stylesheet, and a button that fails to draw must still read as a link.
+function button(label: string, href: string): string {
+  return `<p style="margin:20px 0 0">
+      <a href="${escape(href)}" style="display:inline-block;background:#15803d;color:#fff;text-decoration:none;padding:10px 18px;border-radius:6px;font-size:14px;font-weight:600">${escape(label)}</a>
+    </p>`;
+}
+
+function wrap(
+  heading: string,
+  intro: string,
+  request: NotifiableRequest,
+  outro: string,
+  action?: { label: string; href: string }
+): string {
   return `<div style="font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#111;max-width:640px">
       <h2 style="margin:0 0 4px">${escape(heading)}</h2>
       <p style="margin:0 0 16px;color:#555">${escape(intro)}</p>
       ${table(request)}
       ${request.note ? `<p style="margin:16px 0 0"><strong>Забелешка:</strong> ${escape(request.note)}</p>` : ''}
+      ${action ? button(action.label, action.href) : ''}
       <p style="margin:16px 0 0;font-size:13px;color:#555">${escape(outro)}</p>
     </div>`;
 }
@@ -80,9 +96,11 @@ export function customerConfirmation(request: NotifiableRequest): Message {
 
 // What the shop gets: who asked, how to reach them, and what for. The phone number is the point —
 // staff answer by calling, long before anybody logs into the admin panel.
-export function staffNotice(request: NotifiableRequest): Message {
+export function staffNotice(request: NotifiableRequest, baseUrl: string): Message {
   const intro = `${request.customerName} · ${request.customerPhone}${request.customerEmail ? ` · ${request.customerEmail}` : ''}`;
-  const outro = `Барањето чека преглед во админ панелот: /admin/baranja/${request.id}`;
+  // Absolute, because a relative path in an email resolves against the mail client and goes nowhere.
+  const href = `${baseUrl.replace(/\/+$/, '')}/admin/baranja/${request.id}`;
+  const outro = 'Барањето чека преглед во админ панелот.';
   return {
     subject: `Ново барање ${request.reference} — ${request.customerName}`,
     text: [
@@ -97,8 +115,12 @@ export function staffNotice(request: NotifiableRequest): Message {
       `Вкупно: ${formatDen(request.total)} ден`,
       ...(request.note ? ['', `Забелешка: ${request.note}`] : []),
       '',
-      outro
+      outro,
+      href
     ].join('\n'),
-    html: wrap(`Ново барање ${request.reference}`, intro, request, outro)
+    html: wrap(`Ново барање ${request.reference}`, intro, request, outro, {
+      label: 'Види го барањето',
+      href
+    })
   };
 }

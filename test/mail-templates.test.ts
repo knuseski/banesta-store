@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { customerConfirmation, staffNotice } from '@/lib/mail-templates';
 import type { NotifiableRequest } from '@/lib/types-mail';
 
+const SITE = 'https://banesta-store.vercel.app';
+
 const request: NotifiableRequest = {
   id: 42,
   reference: 'BNS-2026-00011',
@@ -36,22 +38,34 @@ test('the customer is told it is not an order and nothing was charged', () => {
 });
 
 test('staff get the phone number, which is how they actually answer', () => {
-  const mail = staffNotice(request);
+  const mail = staffNotice(request, SITE);
   assert.match(mail.subject, /Петар Петровски/);
   assert.match(mail.text, /070123456/);
-  assert.match(mail.text, /\/admin\/baranja\/42/);
+});
+
+test('the link to the request is absolute and pressable', () => {
+  // A relative path in an email resolves against the mail client, not the shop, so it goes nowhere.
+  const mail = staffNotice(request, SITE);
+  assert.ok(mail.text.includes(`${SITE}/admin/baranja/42`));
+  assert.ok(mail.html.includes(`href="${SITE}/admin/baranja/42"`));
+  assert.match(mail.html, /Види го барањето/);
+});
+
+test('a trailing slash on the configured address does not double up', () => {
+  const mail = staffNotice(request, 'https://banesta-store.vercel.app/');
+  assert.ok(mail.html.includes('href="https://banesta-store.vercel.app/admin/baranja/42"'));
 });
 
 test('a note is carried when there is one and left out when there is not', () => {
   assert.ok(!customerConfirmation(request).text.includes('Забелешка'));
   const withNote = { ...request, note: 'Ќе дојдам во сабота' };
   assert.match(customerConfirmation(withNote).text, /Забелешка: Ќе дојдам во сабота/);
-  assert.match(staffNotice(withNote).text, /Забелешка: Ќе дојдам во сабота/);
+  assert.match(staffNotice(withNote, SITE).text, /Забелешка: Ќе дојдам во сабота/);
 });
 
 test('an address the shop does not have is simply not printed', () => {
   const anonymous = { ...request, customerEmail: null };
-  assert.ok(!staffNotice(anonymous).text.includes('Е-пошта'));
+  assert.ok(!staffNotice(anonymous, SITE).text.includes('Е-пошта'));
 });
 
 test('a product name with a quote in it cannot break the markup', () => {
@@ -64,7 +78,7 @@ test('a product name with a quote in it cannot break the markup', () => {
 
 test('the markup escapes anything a customer typed into the note', () => {
   const nasty = { ...request, note: '<script>alert(1)</script>' };
-  const mail = staffNotice(nasty);
+  const mail = staffNotice(nasty, SITE);
   assert.ok(!mail.html.includes('<script>'));
   assert.ok(mail.html.includes('&lt;script&gt;'));
 });
