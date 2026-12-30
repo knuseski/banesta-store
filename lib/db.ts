@@ -9,15 +9,31 @@ types.setTypeParser(types.builtins.INT8, (v) => parseInt(v, 10));
 // until Postgres refuses connections. Hang it off globalThis so HMR reuses the same one.
 const globalForDb = globalThis as unknown as { pool?: Pool };
 
+// Managed Postgres speaks TLS with a certificate signed by the provider's own CA, which Node does
+// not trust, so a verifying connection fails with "self-signed certificate in certificate chain".
+// pg also reads sslmode out of the connection string and applies its own policy, which overrides
+// anything passed alongside it, so the parameter is taken out of the string and answered here
+// instead: encrypted, unverified. Verifying properly means shipping the provider's CA and setting
+// ssl.ca from it, and nothing below stands in the way of that once we have the file.
+function connection(): { connectionString?: string; ssl?: { rejectUnauthorized: boolean } } {
+  const raw = process.env.DATABASE_URL;
+  if (!raw) return {};
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return { connectionString: raw };
+  }
+  const sslmode = url.searchParams.get('sslmode');
+  if (!sslmode || sslmode === 'disable') return { connectionString: raw };
+  url.searchParams.delete('sslmode');
+  return { connectionString: url.toString(), ssl: { rejectUnauthorized: false } };
+}
+
 export const pool =
   globalForDb.pool ??
   new Pool({
-    connectionString: process.env.DATABASE_URL,
-    // Managed Postgres speaks TLS with a certificate this app has no copy of. Verifying it
-    // properly means shipping DO's CA; until then, encrypted without verification.
-    ssl: process.env.DATABASE_URL?.includes('sslmode=require')
-      ? { rejectUnauthorized: false }
-      : undefined,
+    ...connection(),
     max: 10,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000
