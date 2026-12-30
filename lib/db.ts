@@ -17,7 +17,15 @@ const globalForDb = globalThis as unknown as { pool?: Pool };
 // ssl.ca from it, and nothing below stands in the way of that once we have the file.
 function connection(): { connectionString?: string; ssl?: { rejectUnauthorized: boolean } } {
   const raw = process.env.DATABASE_URL;
-  if (!raw) return {};
+  if (!raw) {
+    // Without it pg quietly falls back to localhost, and every page then fails with
+    // ECONNREFUSED 127.0.0.1:5432, which says nothing about the real cause. Say it plainly, once,
+    // so the log names the missing variable instead of the symptom.
+    console.error(
+      'DATABASE_URL is not set, so the app has no database. On Vercel it has to be set for each environment separately, Preview included.'
+    );
+    return {};
+  }
   let url: URL;
   try {
     url = new URL(raw);
