@@ -141,18 +141,26 @@ test('two lines for the same article collapse into one', needsDb, async () => {
 
 // A hidden or deactivated article must not be requestable through a stale page or a crafted post.
 test('a request for an unknown product is refused and writes nothing', needsDb, async () => {
-  const before = await query<{ count: number }>('SELECT count(*)::int AS count FROM requests');
+  // Its own phone number, and the counts below are scoped to it: the test runner runs the test files in parallel against one database, so counting every row in `requests` would fail whenever another file inserted one between the two counts.
+  const phone = '070999001';
+  const mine = () =>
+    query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM requests WHERE customer_phone = $1',
+      [phone]
+    );
+
+  const before = await mine();
 
   await assert.rejects(
     () =>
       createRequest({
         customerName: 'Тест Нарачател',
-        customerPhone: '070000000',
+        customerPhone: phone,
         items: [{ productId: 999999999, quantity: 1 }]
       }),
     RequestError
   );
 
-  const afterCount = await query<{ count: number }>('SELECT count(*)::int AS count FROM requests');
+  const afterCount = await mine();
   assert.equal(afterCount[0].count, before[0].count, 'a failed request left a row behind');
 });
